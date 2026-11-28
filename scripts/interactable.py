@@ -1,6 +1,5 @@
 import pygame
 
-
 class Interactable(pygame.sprite.Sprite):
     def __init__(self, game, pos, size, item_type):
         super().__init__()
@@ -27,7 +26,6 @@ class Interactable(pygame.sprite.Sprite):
     def interact(self, entity):
         return False
 
-
 class Door(Interactable):
     def __init__(self, game, pos, size=(64, 128)):
         super().__init__(game, pos, size, 'door')
@@ -43,7 +41,6 @@ class Door(Interactable):
 
     def get_solid_rect(self):
         return None if self.is_open else self.rect
-
 
 class Switch(Interactable):
     def __init__(self, game, pos, linked_wall, size=(32, 64)):
@@ -63,12 +60,11 @@ class Switch(Interactable):
                 self.linked_wall.close_wall()
 
     def interact(self, entity):
-# Only the corporeal form can use the switch; the astral form cannot.
+        # Only the corporeal form can use the switch; the astral form cannot.
         if entity.form != 'corporeal':
             return False
         self.set_flipped(not self.is_flipped)
         return True
-
 
 class MovableWall(pygame.sprite.Sprite):
     def __init__(self, game, pos, size=(64, 192)):
