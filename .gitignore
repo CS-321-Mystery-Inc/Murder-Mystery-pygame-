@@ -12,3 +12,5 @@ game.db
 game.db-journal
 game.db-shm
 game.db-wal
+
+.venv/
