@@ -25,31 +25,31 @@ LEVEL_ONE_ITEMS = (
      "description": "A decorative clasp in the shape of a gem. Handle with care."},
     {"id": 105, "name": "Justice Tarot Card", "item_type": "Clue", "center_x": 1500,
      "surface_y": GROUND_ROW * TILE_SIZE,
-     "description": "'Truth, Fairness, Karmic Balance, Accountable Decisions' [4]."},
+     "description": "'Truth, Fairness, Karmic Balance, Accountable Decisions' [6]."},
     {"id": 106, "name": "Key", "item_type": "Key", "center_x": 275,
      "surface_y": GROUND_ROW * TILE_SIZE,
      "description": "Used to open locked doors."}
 )
 
 LEVEL_TWO_ITEMS = (
-    {"id": 101, "name": "Enchanted Parchment", "item_type": "Clue", "center_x": 1870,
+    {"id": 201, "name": "Enchanted Parchment", "item_type": "Clue", "center_x": 1870,
      "surface_y": GROUND_ROW * TILE_SIZE,
      "description": "Torn hastily from a book. The letters spell 'Entrails'."},
-    {"id": 102, "name": "Enchanted Parchment", "item_type": "Clue", "center_x": 2680,
+    {"id": 202, "name": "Enchanted Parchment", "item_type": "Clue", "center_x": 2680,
      "surface_y": 8 * TILE_SIZE,
      "description": "Torn hastily from a book. The letters spell 'Kerfuffles'."},
-    {"id": 103, "name": "Embroidery Scissors", "item_type": "Clue", "center_x": 1210,
+    {"id": 203, "name": "Embroidery Scissors", "item_type": "Clue", "center_x": 1210,
      "surface_y": GROUND_ROW * TILE_SIZE,
      "description": "Designed for detailed work."},
-    {"id": 104, "name": "Small Sweater", "item_type": "Clue", "center_x": 800,
+    {"id": 204, "name": "Small Sweater", "item_type": "Clue", "center_x": 800,
      "surface_y": 8 * TILE_SIZE,
      "description": "Made with an animal friend in mind."},
-    {"id": 105, "name": "Emperor Tarot Card", "item_type": "Clue", "center_x": 1500,
+    {"id": 205, "name": "Emperor Tarot Card", "item_type": "Clue", "center_x": 1500,
      "surface_y": GROUND_ROW * TILE_SIZE,
-     "description": "'Structure, Divine Order, Stability, Protective Authority' [3]."},
-     {"id": 106, "name": "Key", "item_type": "Key", "center_x": 275,
-        "surface_y": GROUND_ROW * TILE_SIZE,
-        "description": "Used to open locked doors."}
+     "description": "'Structure, Divine Order, Stability, Protective Authority' [5]."},
+     {"id": 206, "name": "Key", "item_type": "Key", "center_x": 275,
+     "surface_y": GROUND_ROW * TILE_SIZE,
+     "description": "Used to open locked doors."}
 )
 
 class Tilemap:
