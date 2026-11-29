@@ -32,6 +32,8 @@ class Game:
         self.game_started = False
         self.menu_status = ''
 
+        self.level = 1  # Current level (1 or 2).
+
         self.numplayers = player_count
         self.save_load_service = SaveLoadService(player_count)
         self.movement1 = [False, False]
@@ -152,6 +154,10 @@ class Game:
         # Instantiates the current level's evidence from one editable catalog.
         self.clues.empty()
 
+        # Level 2 is currently an empty room.
+        if self.level != 1:
+            return
+
         # Level 1
         for i in range(len(LEVEL_ONE_ITEMS)):
             if (i == 0 or i == 1): # Enchanted Parchments
@@ -188,7 +194,11 @@ class Game:
     def spawn_npcs(self):
         # Instantiates the current level's NPCs.
         self.npcs.empty()
-    
+
+        # Level 2 is currently an empty room.
+        if self.level != 1:
+            return
+
         # Level 1
         for i in range(len(LEVEL_ONE_NPCS)):
             if (i == 0): # Strict Manager
@@ -211,11 +221,43 @@ class Game:
         # Keeps notebook and visible pickups consistent with database evidence.
         self.evidence_rows = db.get_evidence()
         collected_ids = {row[0] for row in self.evidence_rows}
-        self.key_found = LEVEL_ONE_ITEMS[5]['id'] in collected_ids
+        # The door only exists in level 1.
+        self.key_found = (self.level == 1
+                          and LEVEL_ONE_ITEMS[5]['id'] in collected_ids)
         for clue in list(self.clues):
             if clue.evidence_id in collected_ids:
                 clue.kill()
         self.collected_clues = [row[1] for row in self.evidence_rows]
+
+    # ----- Level switching -----
+
+    def set_level_one(self):
+        # Restores the level 1 layout (tiles, lever and secret wall).
+        self.level = 1
+        self.tilemap.build_level_one()
+        self.interactables.add(self.secret_wall, self.lever)
+
+    def start_level_two(self):
+        # Level 2: same background and room, but no objects or sprites.
+        self.level = 2
+        self.tilemap.build_level_two()
+        self.clues.empty()
+        self.npcs.empty()
+        self.interactables.empty()   # removes the lever and secret wall
+        self.key_found = False       # hides the door
+
+        self.player.pos = [2000, 576]
+        self.player.velocity = [0, 0]
+        self.player.get_rect()
+        if self.numplayers == 2:
+            self.player2.pos = [2050, 576]
+            self.player2.velocity = [0, 0]
+            self.player2.get_rect()
+
+        self.scroll = [self.player.pos[0] - self.screen_width // 2,
+                       self.player.pos[1] - self.screen_height // 2]
+        self.freeze_game()
+        print('Level 2 started!')
 
     def start_new_game(self, player_count):
         self.numplayers = player_count
@@ -227,6 +269,7 @@ class Game:
 
     def reset_level(self, clear_evidence=True):
         # New Game resets coins and lever without deleting the existing save slot.
+        self.set_level_one()
         if clear_evidence:
             db.clear_evidence()
         self.player.pos = [2000, 576]
@@ -247,6 +290,7 @@ class Game:
         self.drawer_opened = False
         self.drawer_prompt_dismissed = False
         self.spawn_clues()
+        self.spawn_npcs()
         self.refresh_collected()
         self.scroll = [self.player.pos[0] - self.screen_width // 2,
                        self.player.pos[1] - self.screen_height // 2]
@@ -301,7 +345,9 @@ class Game:
         try:
             self.save_load_service.save_game(
                 self.capture_positions(),
-                level_state={'lever_flipped': self.lever.is_flipped, 'drawer_opened': self.drawer_opened},
+                level_state={'lever_flipped': self.lever.is_flipped,
+                             'drawer_opened': self.drawer_opened,
+                             'level': self.level},
             )
             self.pause_status = 'Game saved successfully!'
             print(self.pause_status)
@@ -317,12 +363,20 @@ class Game:
             if positions is None:
                 self.pause_status = 'No saved game found.'
                 return False
-            self.restore_positions(positions)
             state = self.save_load_service.loaded_level_state
+
+            # Switch to the saved level first, then place the players.
+            if state.get('level', 1) == 2:
+                self.start_level_two()
+            else:
+                self.set_level_one()
+            self.restore_positions(positions)
+
             self.lever.set_flipped(state.get('lever_flipped', False))
             self.drawer_opened = bool(state.get('drawer_opened', False))
             self.drawer_prompt_dismissed = self.drawer_opened
             self.spawn_clues()
+            self.spawn_npcs()
             self.refresh_collected()
             self.collection_notifications.clear()
             self.collection_notification_started_at = None
@@ -446,7 +500,7 @@ class Game:
             self.screen_height // 2 + 50 + len(self.pause_options) * 60,
             True,
         )
-                           
+
     def draw_collection_notification(self):
         # Shows each newly collected clue's name for about 2.5 seconds.
         if not self.collection_notifications:
@@ -560,6 +614,15 @@ class Game:
                     return npc
         return None
 
+    def nearby_corporeal_players_for_door(self):
+        # The door is drawn at (100, 575) once the key has been found.
+        door_rect = pygame.Rect(100, 575, *self.assets['door'].get_size())
+        candidates = [self.player]
+        if self.numplayers == 2:
+            candidates.append(self.player2)
+        return [p for p in candidates if p.form == 'corporeal'
+                and door_rect.inflate(110, 50).colliderect(p.get_rect())]
+
     def draw_drawer_prompt(self, render_scroll):
         if (self.drawer_opened or getattr(self, 'drawer_prompt_dismissed', False)
                 or not self.nearby_corporeal_players_for_drawer()):
@@ -597,6 +660,20 @@ class Game:
         surface = self.hint_font.render(text, True, (255, 248, 220))
         center_x = npc.rect.centerx - render_scroll[0]
         center_y = npc.rect.top - render_scroll[1] - 42
+        box = surface.get_rect(center=(center_x, center_y)).inflate(24, 16)
+        box.clamp_ip(pygame.Rect(10, 10, self.screen_width - 20, self.screen_height - 20))
+        panel = pygame.Surface(box.size, pygame.SRCALPHA)
+        panel.fill((30, 25, 20, 230))
+        self.display.blit(panel, box.topleft)
+        self.display.blit(surface, surface.get_rect(center=box.center))
+
+    def draw_door_prompt(self, render_scroll):
+        if not self.key_found or not self.nearby_corporeal_players_for_door():
+            return
+        text = 'Press E to enter door'
+        surface = self.hint_font.render(text, True, (255, 248, 220))
+        center_x = 100 + self.assets['door'].get_width() // 2 - render_scroll[0]
+        center_y = 575 - render_scroll[1] - 42
         box = surface.get_rect(center=(center_x, center_y)).inflate(24, 16)
         box.clamp_ip(pygame.Rect(10, 10, self.screen_width - 20, self.screen_height - 20))
         panel = pygame.Surface(box.size, pygame.SRCALPHA)
@@ -711,19 +788,23 @@ class Game:
                 elif event.key == pygame.K_l and self.numplayers == 1:
                     self.player.swap_form()
                 elif event.key == pygame.K_e:
-                    self.collect_near_players()
-                    for p in self.nearby_corporeal_players():
-                        if self.lever.interact(p):
-                            self.lever_prompt_dismissed = True
-                            print('Lever pulled. Passage opened!')
-                            break
-                    if (not self.drawer_opened
-                            and self.nearby_corporeal_players_for_drawer()):
-                        self.drawer_opened = True
-                        self.drawer_prompt_dismissed = True
-                        self.spawn_clues()
-                        self.refresh_collected()
-                        print('Drawer opened!')
+                    if self.level == 1:
+                        self.collect_near_players()
+                        for p in self.nearby_corporeal_players():
+                            if self.lever.interact(p):
+                                self.lever_prompt_dismissed = True
+                                print('Lever pulled. Passage opened!')
+                                break
+                        if (not self.drawer_opened
+                                and self.nearby_corporeal_players_for_drawer()):
+                            self.drawer_opened = True
+                            self.drawer_prompt_dismissed = True
+                            self.spawn_clues()
+                            self.refresh_collected()
+                            print('Drawer opened!')
+                        # Door to level 2 appears once the key is collected.
+                        if self.key_found and self.nearby_corporeal_players_for_door():
+                            self.start_level_two()
 
                 elif self.numplayers == 2:
                     if event.key == pygame.K_a:
@@ -762,8 +843,9 @@ class Game:
         render_scroll = (int(self.scroll[0]), int(self.scroll[1]))
 
         self.tilemap.render(self.display, offset=render_scroll)
-        self.display.blit(self.assets['drawer'], (self.drawer_pos[0] - render_scroll[0],
-                                                  self.drawer_pos[1] - render_scroll[1]))
+        if self.level == 1:
+            self.display.blit(self.assets['drawer'], (self.drawer_pos[0] - render_scroll[0],
+                                                      self.drawer_pos[1] - render_scroll[1]))
         for clue in self.clues:
             self.display.blit(clue.image, (clue.pos[0] - render_scroll[0],
                                            clue.pos[1] - render_scroll[1]))
@@ -771,7 +853,7 @@ class Game:
         for npc in self.npcs:
             self.display.blit(npc.image, (npc.pos[0] - render_scroll[0],
                                           npc.pos[1] - render_scroll[1]))
-        
+
         for item in self.interactables:
             if playing:
                 item.update()
@@ -788,14 +870,16 @@ class Game:
         self.player.render(self.display, offset=render_scroll)
         if self.numplayers == 2:
             self.player2.render(self.display, offset=render_scroll)
-            
-        if self.key_found:
+
+        if self.key_found and self.level == 1:
             self.display.blit(self.assets['door'], (100 - render_scroll[0],575 - render_scroll[1]))
 
         if playing:
-            self.draw_lever_prompt(render_scroll)
-            self.draw_drawer_prompt(render_scroll)
-            self.draw_npc_prompt(render_scroll)
+            if self.level == 1:
+                self.draw_lever_prompt(render_scroll)
+                self.draw_drawer_prompt(render_scroll)
+                self.draw_npc_prompt(render_scroll)
+                self.draw_door_prompt(render_scroll)
             self.draw_notebook_hud()
             self.draw_collection_notification()
         if self.in_notebook:
@@ -854,3 +938,4 @@ class Game:
 
 if __name__ == '__main__':
     Game().run()
+    

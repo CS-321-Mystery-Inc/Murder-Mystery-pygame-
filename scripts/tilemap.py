@@ -65,8 +65,8 @@ class Tilemap:
             'type': tile_type, 'variant': variant, 'pos': (x, y)
         }
 
-    def build_level_one(self):
-        """A complete walkable room with two elevated evidence platforms."""
+    def build_room(self):
+        """Floor, ceiling and side walls only (shared by every level)."""
         self.tilemap.clear()
         for x in range(LEVEL_WIDTH + 1):
             self.add_tile(x, GROUND_ROW, 'floor', 1)
@@ -74,10 +74,18 @@ class Tilemap:
         for y in range(2, GROUND_ROW):
             self.add_tile(0, y, 'floor', 0)
             self.add_tile(LEVEL_WIDTH, y, 'floor', 0)
+
+    def build_level_one(self):
+        """A complete walkable room with two elevated evidence platforms."""
+        self.build_room()
         for x in range(10, 16):
             self.add_tile(x, 8, 'stone', 0)
         for x in range(39, 45):
             self.add_tile(x, 8, 'stone', 0)
+
+    def build_level_two(self):
+        """Same room as level 1, but no platforms."""
+        self.build_room()
 
     def tiles_around(self, pos):
         tiles = []
@@ -110,3 +118,4 @@ class Tilemap:
                     surf.blit(self.game.assets[tile['type']][tile['variant']],
                               (x * self.tile_size - offset[0],
                                y * self.tile_size - offset[1]))
+                    
