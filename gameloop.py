@@ -37,6 +37,8 @@ class Game:
         self.movement1 = [False, False]
         self.movement2 = [False, False]
 
+        self.key_found = False
+
         # Stores assets used in-game.
         self.assets = {
             'decor': load_images('tiles/decor'),
@@ -65,6 +67,7 @@ class Game:
             'switch/flipped': Animation(load_images('entities/lever/flipped'), img_dur=6),
             'drawer': load_image('entities/drawer.png'),
             'key': pygame.transform.scale_by(load_image('entities/clues/key.png'), 0.5),
+            'door': load_image('entities/door/open/01.png')
         }
 
         # The user-provided closed-book icon lives in the standard assets folder.
@@ -208,6 +211,7 @@ class Game:
         # Keeps notebook and visible pickups consistent with database evidence.
         self.evidence_rows = db.get_evidence()
         collected_ids = {row[0] for row in self.evidence_rows}
+        self.key_found = LEVEL_ONE_ITEMS[5]['id'] in collected_ids
         for clue in list(self.clues):
             if clue.evidence_id in collected_ids:
                 clue.kill()
@@ -784,6 +788,9 @@ class Game:
         self.player.render(self.display, offset=render_scroll)
         if self.numplayers == 2:
             self.player2.render(self.display, offset=render_scroll)
+            
+        if self.key_found:
+            self.display.blit(self.assets['door'], (100 - render_scroll[0],575 - render_scroll[1]))
 
         if playing:
             self.draw_lever_prompt(render_scroll)
