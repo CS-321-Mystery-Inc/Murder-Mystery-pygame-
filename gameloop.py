@@ -1,6 +1,5 @@
 """
 Psychic Detective - Level 1, bottom-center notebook HUD, and save/load.
-
 Place at the project root alongside scripts/, menus/, and database/.
 The closed-book HUD icon is loaded from data/images/notebook.png when present.
 """
@@ -16,10 +15,10 @@ from scripts.entities import PhysicsEntity
 from scripts.tilemap import Tilemap, LEVEL_ONE_ITEMS, LEVEL_TWO_ITEMS
 from scripts.interactable import Switch, MovableWall
 from scripts.clue import Clue
+from scripts.npc import NPC, LEVEL_ONE_NPCS, LEVEL_TWO_NPCS
 from menus.mainmenu import MainMenu
 from database import database as db
 from database.save_load_service import SaveLoadService
-
 
 class Game:
     def __init__(self, player_count=1):
@@ -55,6 +54,9 @@ class Game:
             'embroidery_scissors': pygame.transform.scale_by(load_image('entities/clues/embroidery_scissors.png'), 0.5),
             'small_sweater': pygame.transform.scale_by(load_image('entities/clues/small_sweater.png'), 0.5),
             'emperor_tarot_card': pygame.transform.scale_by(load_image('entities/clues/emperor_tarot_card.png'), 0.5),
+            'strict_manager': pygame.transform.scale_by(load_image('entities/npcs/strict_manager.png'), 1.5),
+            'nervous_bellhop': pygame.transform.scale_by(load_image('entities/npcs/nervous_bellhop.png'), 1.5),
+            'sneaky_cat': pygame.transform.scale_by(load_image('entities/npcs/sneaky_cat.png'), 1.5),
             'corporeal/idle': Animation(load_images('entities/corporeal/idle'), img_dur=6),
             'corporeal/run': Animation(load_images('entities/corporeal/run'), img_dur=4),
             'astral/idle': Animation(load_images('entities/astral/idle'), img_dur=6),
@@ -104,9 +106,12 @@ class Game:
 
         self.clue_catalog = {item['id']: item for item in LEVEL_ONE_ITEMS}
         self.clues = pygame.sprite.Group()
-        self.collected_clues = []  # Legacy list; the database is the source of truth
+        self.collected_clues = []  # Legacy list; the database is the source of truth.
         self.spawn_clues()
         self.refresh_collected()
+
+        self.npcs = pygame.sprite.Group()
+        self.spawn_npcs()
 
         self.paused = False
         self.in_notebook = False
@@ -170,17 +175,34 @@ class Game:
                 self.clues.add(Clue((x, y), self.assets['justice_tarot_card'], LEVEL_ONE_ITEMS[i]['name'],
                     evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
                     description=LEVEL_ONE_ITEMS[i]['description']))
-            elif LEVEL_ONE_ITEMS[i]['id'] == 106 and self.drawer_opened:  # Key
+            elif (i == 5) and self.drawer_opened: # Key
                 x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['key'].get_width() / 2)
                 y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['key'].get_height())
-                self.clues.add(Clue(
-                    (x, y),
-                    self.assets['key'],
-                    LEVEL_ONE_ITEMS[i]['name'],
-                    evidence_id=LEVEL_ONE_ITEMS[i]['id'],
-                    item_type=LEVEL_ONE_ITEMS[i]['item_type'],
-                    description=LEVEL_ONE_ITEMS[i]['description'],
-                ))
+                self.clues.add(Clue((x, y), self.assets['key'], LEVEL_ONE_ITEMS[i]['name'],
+                    evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
+                    description=LEVEL_ONE_ITEMS[i]['description']))
+
+    def spawn_npcs(self):
+        # Instantiates the current level's NPCs.
+        self.npcs.empty()
+    
+        # Level 1
+        for i in range(len(LEVEL_ONE_NPCS)):
+            if (i == 0): # Strict Manager
+                x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['strict_manager'].get_width() / 2)
+                y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['strict_manager'].get_height())
+                self.npcs.add(NPC((x, y), self.assets['strict_manager'], LEVEL_ONE_NPCS[i]['name'],
+                    LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
+            elif (i == 1): # Nervous Bellhop
+                x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['nervous_bellhop'].get_width() / 2)
+                y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['nervous_bellhop'].get_height())
+                self.npcs.add(NPC((x, y), self.assets['nervous_bellhop'], LEVEL_ONE_NPCS[i]['name'],
+                    LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
+            elif (i == 2): # Sneaky Cat
+                x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['sneaky_cat'].get_width() / 2)
+                y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['sneaky_cat'].get_height())
+                self.npcs.add(NPC((x, y), self.assets['sneaky_cat'], LEVEL_ONE_NPCS[i]['name'],
+                    LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
 
     def refresh_collected(self):
         # Keeps notebook and visible pickups consistent with database evidence.
@@ -524,6 +546,16 @@ class Game:
         return [p for p in candidates if p.form == 'corporeal'
                 and self.drawer_rect.inflate(110, 50).colliderect(p.get_rect())]
 
+    def nearby_corporeal_players_for_npcs(self):
+        candidates = [self.player]
+        if self.numplayers == 2:
+            candidates.append(self.player2)
+        for npc in self.npcs:
+            for p in candidates:
+                if npc.rect.inflate(110, 50).colliderect(p.get_rect()) and p.form == 'corporeal':
+                    return npc
+        return None
+
     def draw_drawer_prompt(self, render_scroll):
         if (self.drawer_opened or getattr(self, 'drawer_prompt_dismissed', False)
                 or not self.nearby_corporeal_players_for_drawer()):
@@ -546,6 +578,21 @@ class Game:
         surface = self.hint_font.render(text, True, (255, 248, 220))
         center_x = self.lever.rect.centerx - render_scroll[0]
         center_y = self.lever.rect.top - render_scroll[1] - 42
+        box = surface.get_rect(center=(center_x, center_y)).inflate(24, 16)
+        box.clamp_ip(pygame.Rect(10, 10, self.screen_width - 20, self.screen_height - 20))
+        panel = pygame.Surface(box.size, pygame.SRCALPHA)
+        panel.fill((30, 25, 20, 230))
+        self.display.blit(panel, box.topleft)
+        self.display.blit(surface, surface.get_rect(center=box.center))
+
+    def draw_npc_prompt(self, render_scroll):
+        npc = self.nearby_corporeal_players_for_npcs()
+        if (npc == None):
+            return
+        text = 'Press E to chat'
+        surface = self.hint_font.render(text, True, (255, 248, 220))
+        center_x = npc.rect.centerx - render_scroll[0]
+        center_y = npc.rect.top - render_scroll[1] - 42
         box = surface.get_rect(center=(center_x, center_y)).inflate(24, 16)
         box.clamp_ip(pygame.Rect(10, 10, self.screen_width - 20, self.screen_height - 20))
         panel = pygame.Surface(box.size, pygame.SRCALPHA)
@@ -673,6 +720,7 @@ class Game:
                         self.spawn_clues()
                         self.refresh_collected()
                         print('Drawer opened!')
+
                 elif self.numplayers == 2:
                     if event.key == pygame.K_a:
                         self.movement2[0] = True
@@ -715,6 +763,11 @@ class Game:
         for clue in self.clues:
             self.display.blit(clue.image, (clue.pos[0] - render_scroll[0],
                                            clue.pos[1] - render_scroll[1]))
+
+        for npc in self.npcs:
+            self.display.blit(npc.image, (npc.pos[0] - render_scroll[0],
+                                          npc.pos[1] - render_scroll[1]))
+        
         for item in self.interactables:
             if playing:
                 item.update()
@@ -735,6 +788,7 @@ class Game:
         if playing:
             self.draw_lever_prompt(render_scroll)
             self.draw_drawer_prompt(render_scroll)
+            self.draw_npc_prompt(render_scroll)
             self.draw_notebook_hud()
             self.draw_collection_notification()
         if self.in_notebook:

@@ -7,8 +7,8 @@ class Clue(pygame.sprite.Sprite):
     def __init__(self, pos, image, item_name, evidence_id=None,
                  item_type="Clue", description=""):
         super().__init__()
-        self.image = image
         self.pos = list(pos)
+        self.image = image
         self.item_name = item_name
         self.evidence_id = evidence_id
         self.item_type = item_type
