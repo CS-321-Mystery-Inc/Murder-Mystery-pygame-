@@ -43,6 +43,7 @@ class Game:
 
         # Stores assets used in-game.
         self.assets = {
+            # Tiles
             'decor': load_images('tiles/decor'),
             'grass': load_images('tiles/grass'),
             'large_decor': load_images('tiles/large_decor'),
@@ -51,6 +52,7 @@ class Game:
             'astral_player': load_image('entities/astral/astral_player.png'),
             'background': load_image('background5.png'),
             'floor': load_images('tiles/floor'),
+            # Items
             'enchanted_parchment': pygame.transform.scale_by(load_image('entities/clues/enchanted_parchment.png'), 0.5),
             'dagger': pygame.transform.scale_by(load_image('entities/clues/dagger.png'), 0.5),
             'broken_brooch': pygame.transform.scale_by(load_image('entities/clues/broken_brooch.png'), 0.5),
@@ -58,17 +60,23 @@ class Game:
             'embroidery_scissors': pygame.transform.scale_by(load_image('entities/clues/embroidery_scissors.png'), 0.5),
             'small_sweater': pygame.transform.scale_by(load_image('entities/clues/small_sweater.png'), 0.5),
             'emperor_tarot_card': pygame.transform.scale_by(load_image('entities/clues/emperor_tarot_card.png'), 0.5),
+            'key': pygame.transform.scale_by(load_image('entities/clues/key.png'), 0.5),
+            # NPCs
             'strict_manager': pygame.transform.scale_by(load_image('entities/npcs/strict_manager.png'), 1.5),
             'nervous_bellhop': pygame.transform.scale_by(load_image('entities/npcs/nervous_bellhop.png'), 1.5),
             'sneaky_cat': pygame.transform.scale_by(load_image('entities/npcs/sneaky_cat.png'), 1.5),
+            'elder': pygame.transform.scale_by(load_image('entities/npcs/elder.png'), 1.5),
+            'magic_user': pygame.transform.scale_by(load_image('entities/npcs/magic_user.png'), 1.5),
+            'musician': pygame.transform.scale_by(load_image('entities/npcs/musician.png'), 1.5),
+            # Animations
             'corporeal/idle': Animation(load_images('entities/corporeal/idle'), img_dur=6),
             'corporeal/run': Animation(load_images('entities/corporeal/run'), img_dur=4),
             'astral/idle': Animation(load_images('entities/astral/idle'), img_dur=6),
             'astral/run': Animation(load_images('entities/astral/run'), img_dur=4),
             'switch/idle': Animation(load_images('entities/lever/idle'), img_dur=6),
             'switch/flipped': Animation(load_images('entities/lever/flipped'), img_dur=6),
+            # Interactive
             'drawer': load_image('entities/drawer.png'),
-            'key': pygame.transform.scale_by(load_image('entities/clues/key.png'), 0.5),
             'door': load_image('entities/door/open/01.png')
         }
 
@@ -154,68 +162,113 @@ class Game:
         # Instantiates the current level's evidence from one editable catalog.
         self.clues.empty()
 
-        # Level 2 is currently an empty room.
-        if self.level != 1:
-            return
-
         # Level 1
-        for i in range(len(LEVEL_ONE_ITEMS)):
-            if (i == 0 or i == 1): # Enchanted Parchments
-                x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['enchanted_parchment'].get_width() / 2)
-                y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['enchanted_parchment'].get_height())
-                self.clues.add(Clue((x, y), self.assets['enchanted_parchment'], LEVEL_ONE_ITEMS[i]['name'],
-                    evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
-                    description=LEVEL_ONE_ITEMS[i]['description']))
-            elif (i == 2): # Dagger
-                x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['dagger'].get_width() / 2)
-                y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['dagger'].get_height())
-                self.clues.add(Clue((x, y), self.assets['dagger'], LEVEL_ONE_ITEMS[i]['name'],
-                    evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
-                    description=LEVEL_ONE_ITEMS[i]['description']))
-            elif (i == 3): # Broken Brooch
-                x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['broken_brooch'].get_width() / 2)
-                y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['broken_brooch'].get_height())
-                self.clues.add(Clue((x, y), self.assets['broken_brooch'], LEVEL_ONE_ITEMS[i]['name'],
-                    evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
-                    description=LEVEL_ONE_ITEMS[i]['description']))
-            elif (i == 4): # Justice Tarot Card
-                x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['justice_tarot_card'].get_width() / 2)
-                y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['justice_tarot_card'].get_height())
-                self.clues.add(Clue((x, y), self.assets['justice_tarot_card'], LEVEL_ONE_ITEMS[i]['name'],
-                    evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
-                    description=LEVEL_ONE_ITEMS[i]['description']))
-            elif (i == 5) and self.drawer_opened: # Key
-                x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['key'].get_width() / 2)
-                y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['key'].get_height())
-                self.clues.add(Clue((x, y), self.assets['key'], LEVEL_ONE_ITEMS[i]['name'],
-                    evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
-                    description=LEVEL_ONE_ITEMS[i]['description']))
+        if (self.level == 1):
+            for i in range(len(LEVEL_ONE_ITEMS)):
+                if (i == 0 or i == 1): # Enchanted Parchments
+                    x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['enchanted_parchment'].get_width() / 2)
+                    y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['enchanted_parchment'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['enchanted_parchment'], LEVEL_ONE_ITEMS[i]['name'],
+                        evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
+                        description=LEVEL_ONE_ITEMS[i]['description']))
+                elif (i == 2): # Dagger
+                    x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['dagger'].get_width() / 2)
+                    y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['dagger'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['dagger'], LEVEL_ONE_ITEMS[i]['name'],
+                        evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
+                        description=LEVEL_ONE_ITEMS[i]['description']))
+                elif (i == 3): # Broken Brooch
+                    x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['broken_brooch'].get_width() / 2)
+                    y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['broken_brooch'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['broken_brooch'], LEVEL_ONE_ITEMS[i]['name'],
+                        evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
+                        description=LEVEL_ONE_ITEMS[i]['description']))
+                elif (i == 4): # Justice Tarot Card
+                    x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['justice_tarot_card'].get_width() / 2)
+                    y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['justice_tarot_card'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['justice_tarot_card'], LEVEL_ONE_ITEMS[i]['name'],
+                        evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
+                        description=LEVEL_ONE_ITEMS[i]['description']))
+                elif (i == 5) and self.drawer_opened: # Key
+                    x = int(LEVEL_ONE_ITEMS[i]['center_x'] - self.assets['key'].get_width() / 2)
+                    y = int(LEVEL_ONE_ITEMS[i]['surface_y'] - self.assets['key'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['key'], LEVEL_ONE_ITEMS[i]['name'],
+                        evidence_id=LEVEL_ONE_ITEMS[i]['id'], item_type=LEVEL_ONE_ITEMS[i]['item_type'],
+                        description=LEVEL_ONE_ITEMS[i]['description']))
+        # Level 2
+        else:
+            for i in range(len(LEVEL_TWO_ITEMS)):
+                if (i == 0 or i == 1): # Enchanted Parchments
+                    x = int(LEVEL_TWO_ITEMS[i]['center_x'] - self.assets['enchanted_parchment'].get_width() / 2)
+                    y = int(LEVEL_TWO_ITEMS[i]['surface_y'] - self.assets['enchanted_parchment'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['enchanted_parchment'], LEVEL_TWO_ITEMS[i]['name'],
+                        evidence_id=LEVEL_TWO_ITEMS[i]['id'], item_type=LEVEL_TWO_ITEMS[i]['item_type'],
+                        description=LEVEL_TWO_ITEMS[i]['description']))
+                elif (i == 2): # Embroidery Scissors
+                    x = int(LEVEL_TWO_ITEMS[i]['center_x'] - self.assets['embroidery_scissors'].get_width() / 2)
+                    y = int(LEVEL_TWO_ITEMS[i]['surface_y'] - self.assets['embroidery_scissors'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['embroidery_scissors'], LEVEL_TWO_ITEMS[i]['name'],
+                        evidence_id=LEVEL_TWO_ITEMS[i]['id'], item_type=LEVEL_TWO_ITEMS[i]['item_type'],
+                        description=LEVEL_TWO_ITEMS[i]['description']))
+                elif (i == 3): # Small Sweater
+                    x = int(LEVEL_TWO_ITEMS[i]['center_x'] - self.assets['small_sweater'].get_width() / 2)
+                    y = int(LEVEL_TWO_ITEMS[i]['surface_y'] - self.assets['small_sweater'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['small_sweater'], LEVEL_TWO_ITEMS[i]['name'],
+                        evidence_id=LEVEL_TWO_ITEMS[i]['id'], item_type=LEVEL_TWO_ITEMS[i]['item_type'],
+                        description=LEVEL_TWO_ITEMS[i]['description']))
+                elif (i == 4): # Emperor Tarot Card
+                    x = int(LEVEL_TWO_ITEMS[i]['center_x'] - self.assets['emperor_tarot_card'].get_width() / 2)
+                    y = int(LEVEL_TWO_ITEMS[i]['surface_y'] - self.assets['emperor_tarot_card'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['emperor_tarot_card'], LEVEL_TWO_ITEMS[i]['name'],
+                        evidence_id=LEVEL_TWO_ITEMS[i]['id'], item_type=LEVEL_TWO_ITEMS[i]['item_type'],
+                        description=LEVEL_TWO_ITEMS[i]['description']))
+                elif (i == 5) and self.drawer_opened: # Key
+                    x = int(LEVEL_TWO_ITEMS[i]['center_x'] - self.assets['key'].get_width() / 2)
+                    y = int(LEVEL_TWO_ITEMS[i]['surface_y'] - self.assets['key'].get_height())
+                    self.clues.add(Clue((x, y), self.assets['key'], LEVEL_TWO_ITEMS[i]['name'],
+                        evidence_id=LEVEL_TWO_ITEMS[i]['id'], item_type=LEVEL_TWO_ITEMS[i]['item_type'],
+                        description=LEVEL_TWO_ITEMS[i]['description']))
 
     def spawn_npcs(self):
         # Instantiates the current level's NPCs.
         self.npcs.empty()
 
-        # Level 2 is currently an empty room.
-        if self.level != 1:
-            return
-
         # Level 1
-        for i in range(len(LEVEL_ONE_NPCS)):
-            if (i == 0): # Strict Manager
-                x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['strict_manager'].get_width() / 2)
-                y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['strict_manager'].get_height())
-                self.npcs.add(NPC((x, y), self.assets['strict_manager'], LEVEL_ONE_NPCS[i]['name'],
-                    LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
-            elif (i == 1): # Nervous Bellhop
-                x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['nervous_bellhop'].get_width() / 2)
-                y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['nervous_bellhop'].get_height())
-                self.npcs.add(NPC((x, y), self.assets['nervous_bellhop'], LEVEL_ONE_NPCS[i]['name'],
-                    LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
-            elif (i == 2): # Sneaky Cat
-                x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['sneaky_cat'].get_width() / 2)
-                y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['sneaky_cat'].get_height())
-                self.npcs.add(NPC((x, y), self.assets['sneaky_cat'], LEVEL_ONE_NPCS[i]['name'],
-                    LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
+        if (self.level == 1):
+            for i in range(len(LEVEL_ONE_NPCS)):
+                if (i == 0): # Strict Manager
+                    x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['strict_manager'].get_width() / 2)
+                    y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['strict_manager'].get_height())
+                    self.npcs.add(NPC((x, y), self.assets['strict_manager'], LEVEL_ONE_NPCS[i]['name'],
+                        LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
+                elif (i == 1): # Nervous Bellhop
+                    x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['nervous_bellhop'].get_width() / 2)
+                    y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['nervous_bellhop'].get_height())
+                    self.npcs.add(NPC((x, y), self.assets['nervous_bellhop'], LEVEL_ONE_NPCS[i]['name'],
+                        LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
+                elif (i == 2): # Sneaky Cat
+                    x = int(LEVEL_ONE_NPCS[i]['center_x'] - self.assets['sneaky_cat'].get_width() / 2)
+                    y = int(LEVEL_ONE_NPCS[i]['surface_y'] - self.assets['sneaky_cat'].get_height())
+                    self.npcs.add(NPC((x, y), self.assets['sneaky_cat'], LEVEL_ONE_NPCS[i]['name'],
+                        LEVEL_ONE_NPCS[i]['role'], dialogue=LEVEL_ONE_NPCS[i]['dialogue']))
+        # Level 2
+        else:
+            for i in range(len(LEVEL_TWO_NPCS)):
+                if (i == 0): # Elder
+                    x = int(LEVEL_TWO_NPCS[i]['center_x'] - self.assets['elder'].get_width() / 2)
+                    y = int(LEVEL_TWO_NPCS[i]['surface_y'] - self.assets['elder'].get_height())
+                    self.npcs.add(NPC((x, y), self.assets['elder'], LEVEL_TWO_NPCS[i]['name'],
+                        LEVEL_TWO_NPCS[i]['role'], dialogue=LEVEL_TWO_NPCS[i]['dialogue']))
+                elif (i == 1): # Magic User
+                    x = int(LEVEL_TWO_NPCS[i]['center_x'] - self.assets['magic_user'].get_width() / 2)
+                    y = int(LEVEL_TWO_NPCS[i]['surface_y'] - self.assets['magic_user'].get_height())
+                    self.npcs.add(NPC((x, y), self.assets['magic_user'], LEVEL_TWO_NPCS[i]['name'],
+                        LEVEL_TWO_NPCS[i]['role'], dialogue=LEVEL_TWO_NPCS[i]['dialogue']))
+                elif (i == 2): # Musician
+                    x = int(LEVEL_TWO_NPCS[i]['center_x'] - self.assets['musician'].get_width() / 2)
+                    y = int(LEVEL_TWO_NPCS[i]['surface_y'] - self.assets['musician'].get_height())
+                    self.npcs.add(NPC((x, y), self.assets['musician'], LEVEL_TWO_NPCS[i]['name'],
+                        LEVEL_TWO_NPCS[i]['role'], dialogue=LEVEL_TWO_NPCS[i]['dialogue']))
 
     def refresh_collected(self):
         # Keeps notebook and visible pickups consistent with database evidence.
@@ -241,10 +294,11 @@ class Game:
         # Level 2: same background and room, but no objects or sprites.
         self.level = 2
         self.tilemap.build_level_two()
-        self.clues.empty()
-        self.npcs.empty()
         self.interactables.empty()   # removes the lever and secret wall
         self.key_found = False       # hides the door
+
+        self.spawn_clues()
+        self.spawn_npcs()
 
         self.player.pos = [2000, 576]
         self.player.velocity = [0, 0]
@@ -656,7 +710,7 @@ class Game:
         npc = self.nearby_corporeal_players_for_npcs()
         if (npc == None):
             return
-        text = 'Press E to chat'
+        text = npc.name + ' (Press E to chat)'
         surface = self.hint_font.render(text, True, (255, 248, 220))
         center_x = npc.rect.centerx - render_scroll[0]
         center_y = npc.rect.top - render_scroll[1] - 42
@@ -805,7 +859,8 @@ class Game:
                         # Door to level 2 appears once the key is collected.
                         if self.key_found and self.nearby_corporeal_players_for_door():
                             self.start_level_two()
-
+                    else:
+                        self.collect_near_players()
                 elif self.numplayers == 2:
                     if event.key == pygame.K_a:
                         self.movement2[0] = True
@@ -880,6 +935,8 @@ class Game:
                 self.draw_drawer_prompt(render_scroll)
                 self.draw_npc_prompt(render_scroll)
                 self.draw_door_prompt(render_scroll)
+            else:
+                self.draw_npc_prompt(render_scroll)
             self.draw_notebook_hud()
             self.draw_collection_notification()
         if self.in_notebook:
