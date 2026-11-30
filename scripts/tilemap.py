@@ -25,7 +25,7 @@ LEVEL_ONE_ITEMS = (
      "description": "A decorative clasp in the shape of a gem. Handle with care."},
     {"id": 105, "name": "Justice Tarot Card", "item_type": "Clue", "center_x": 1500,
      "surface_y": GROUND_ROW * TILE_SIZE,
-     "description": "'Truth, Fairness, Karmic Balance, Accountable Decisions' [6]."},
+     "description": "'Truth, Fairness, Karmic Balance, Accountable Decisions' [7]."},
     {"id": 106, "name": "Key", "item_type": "Key", "center_x": 275,
      "surface_y": GROUND_ROW * TILE_SIZE,
      "description": "Used to open locked doors."}
@@ -46,8 +46,8 @@ LEVEL_TWO_ITEMS = (
      "description": "Made with an animal friend in mind."},
     {"id": 205, "name": "Emperor Tarot Card", "item_type": "Clue", "center_x": 1500,
      "surface_y": GROUND_ROW * TILE_SIZE,
-     "description": "'Structure, Divine Order, Stability, Protective Authority' [5]."},
-     {"id": 206, "name": "Key", "item_type": "Key", "center_x": 275,
+     "description": "'Structure, Divine Order, Stability, Protective Authority' [6]."},
+    {"id": 206, "name": "Key", "item_type": "Key", "center_x": 275,
      "surface_y": GROUND_ROW * TILE_SIZE,
      "description": "Used to open locked doors."}
 )
