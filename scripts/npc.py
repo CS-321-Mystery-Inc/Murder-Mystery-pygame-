@@ -34,7 +34,7 @@ LEVEL_TWO_NPCS = (
                   "Oh, I'm sure you'll find the culprit soon enough.",
                   "In the meantime, I'll be working on my crafts."]},
     {"id": 202, "name": "Magic User", "role": "innocent", "center_x": 2660,
-     "surface_y": 8 * TILE_SIZE,
+     "surface_y": GROUND_ROW * TILE_SIZE,
      "dialogue": ["With time, the culprit shall be brought to justice.",
                   "If not, certain doom awaits us all...", "...",
                   "(Now where did I place those cards...)"]},
