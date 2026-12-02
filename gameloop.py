@@ -231,7 +231,9 @@ class Game:
                         description=LEVEL_TWO_ITEMS[i]['description']))
 
     def spawn_npcs(self):
-        # Instantiates the current level's NPCs.
+        # Instantiates the current level's NPCs and clears old conversations.
+        self.active_npc = None
+        self.dialogue_index = 0
         self.npcs.empty()
 
         # Level 1
@@ -728,6 +730,73 @@ class Game:
         self.display.blit(panel, box.topleft)
         self.display.blit(surface, surface.get_rect(center=box.center))
 
+    def start_dialogue(self, npc):
+        if not npc.dialogue:
+            return False
+        self.active_npc = npc
+        self.dialogue_index = 0
+        self.freeze_game()
+        return True
+
+    def advance_dialogue(self):
+        if self.active_npc is None:
+            return
+        self.dialogue_index += 1
+        if self.dialogue_index >= len(self.active_npc.dialogue):
+            self.close_dialogue()
+
+    def close_dialogue(self):
+        self.active_npc = None
+        self.dialogue_index = 0
+        self.freeze_game()
+
+    def draw_dialogue(self):
+        if self.active_npc is None:
+            return
+
+        # Anchor the entire panel to the center of the rendered game surface.
+        viewport = self.display.get_rect()
+        rect = pygame.Rect(0, 0, min(1100, viewport.width - 80), 240)
+        rect.midbottom = (
+            self.display.get_width() // 2,
+            self.display.get_height() - 150
+        )
+        pygame.draw.rect(self.display, (30, 25, 20), rect,
+                         border_radius=12)
+        pygame.draw.rect(self.display, (210, 177, 118), rect,
+                         width=3, border_radius=12)
+
+        self.draw_text(self.active_npc.name, self.menu_font,
+                       (234, 202, 135), rect.centerx, rect.top + 42,
+                       center=True)
+
+        # Wrap longer dialogue and center each line within the panel.
+        dialogue = self.active_npc.dialogue[self.dialogue_index]
+        lines = []
+        line = ''
+        for word in dialogue.split():
+            candidate = (line + ' ' + word).strip()
+            if line and self.book_font.size(candidate)[0] > rect.width - 80:
+                lines.append(line)
+                line = word
+            else:
+                line = candidate
+        if line:
+            lines.append(line)
+
+        line_height = self.book_font.get_linesize() + 6
+        first_y = rect.centery - (len(lines) - 1) * line_height / 2
+        for index, line in enumerate(lines):
+            self.draw_text(line, self.book_font, (255, 243, 214),
+                           rect.centerx, int(first_y + index * line_height),
+                           center=True)
+
+        last_line = self.dialogue_index == len(self.active_npc.dialogue) - 1
+        hint = ('E to finish  |  ESC to close' if last_line
+                else 'E to continue  |  ESC to close')
+        self.draw_text(hint, self.book_small_font, (190, 175, 150),
+                       rect.centerx, rect.bottom - 32, center=True)
+
     def draw_door_prompt(self, render_scroll):
         if not self.key_found or not self.nearby_corporeal_players_for_door():
             return
@@ -788,6 +857,15 @@ class Game:
                 action = self.main_menu.handle_event(event)
                 if action and action[0] == 'start':
                     self.start_new_game(action[1])
+                continue
+
+            # Dialogue is modal: only E and Escape are accepted until it closes.
+            if self.active_npc is not None:
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_e:
+                        self.advance_dialogue()
+                    elif event.key == pygame.K_ESCAPE:
+                        self.close_dialogue()
                 continue
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -853,6 +931,10 @@ class Game:
                 elif event.key == pygame.K_l and self.numplayers == 1:
                     self.player.swap_form()
                 elif event.key == pygame.K_e:
+                    npc = self.nearby_corporeal_players_for_npcs()
+                    if npc is not None and self.start_dialogue(npc):
+                        continue
+
                     if self.level == 1:
                         self.collect_near_players()
                         if not self.lever.is_flipped:
@@ -898,7 +980,8 @@ class Game:
         scaled_bg = pygame.transform.scale(self.assets['background'], self.display.get_size())
         self.display.blit(scaled_bg, (0, 0))
 
-        playing = not self.paused and not self.in_notebook
+        playing = (not self.paused and not self.in_notebook
+                   and self.active_npc is None)
         if playing:
             if self.numplayers == 1:
                 target_x, target_y = self.player.get_rect().center
@@ -952,7 +1035,9 @@ class Game:
                 self.draw_npc_prompt(render_scroll)
             self.draw_notebook_hud()
             self.draw_collection_notification()
-        if self.in_notebook:
+        if self.active_npc is not None:
+            self.draw_dialogue()
+        elif self.in_notebook:
             self.draw_notebook()
         elif self.paused:
             self.draw_pause_menu()
