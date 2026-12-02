@@ -1,7 +1,7 @@
 """This is the Business logic for one in-game save slot.
 
 UI calls SaveLoadService; this module calls database.py, never Pygame.
-Only player positions and collected evidence are saved in this sprint.
+Player positions, collected evidence, and level state are saved.
 """
 
 import json
@@ -44,7 +44,9 @@ class SaveLoadService:
 
         level_state = data.get("level_state", {})
         if (not isinstance(level_state, dict) or
-                any(not isinstance(key, str) or type(value) is not bool
+                any(not isinstance(key, str) or
+                    (type(value) is not int or value not in (1, 2)
+                     if key == "level" else type(value) is not bool)
                     for key, value in level_state.items())):
             raise ValueError("Invalid level state")
 

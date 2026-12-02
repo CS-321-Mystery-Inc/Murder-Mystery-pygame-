@@ -5,7 +5,7 @@ import unittest
 os.environ.setdefault('SDL_VIDEODRIVER', 'dummy')
 import pygame
 
-from gameloop import Game
+from o import Game
 from scripts.tilemap import LEVEL_ONE_ITEMS
 
 

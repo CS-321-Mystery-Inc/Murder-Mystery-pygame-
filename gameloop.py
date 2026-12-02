@@ -117,7 +117,8 @@ class Game:
         self.drawer_opened = False
         self.drawer_prompt_dismissed = False
 
-        self.clue_catalog = {item['id']: item for item in LEVEL_ONE_ITEMS}
+        self.clue_catalog = {item['id']: item
+                             for item in [*LEVEL_ONE_ITEMS, *LEVEL_TWO_ITEMS]}
         self.clues = pygame.sprite.Group()
         self.collected_clues = []  # Legacy list; the database is the source of truth.
         self.spawn_clues()
@@ -230,7 +231,9 @@ class Game:
                         description=LEVEL_TWO_ITEMS[i]['description']))
 
     def spawn_npcs(self):
-        # Instantiates the current level's NPCs.
+        # Instantiates the current level's NPCs and clears old conversations.
+        self.active_npc = None
+        self.dialogue_index = 0
         self.npcs.empty()
 
         # Level 1
@@ -299,6 +302,7 @@ class Game:
 
         self.spawn_clues()
         self.spawn_npcs()
+        self.refresh_collected()
 
         self.player.pos = [2000, 576]
         self.player.velocity = [0, 0]
@@ -425,8 +429,11 @@ class Game:
             else:
                 self.set_level_one()
             self.restore_positions(positions)
+            self.scroll = [self.player.pos[0] - self.screen_width // 2,
+                           self.player.pos[1] - self.screen_height // 2]
 
             self.lever.set_flipped(state.get('lever_flipped', False))
+            self.lever_prompt_dismissed = self.lever.is_flipped
             self.drawer_opened = bool(state.get('drawer_opened', False))
             self.drawer_prompt_dismissed = self.drawer_opened
             self.spawn_clues()
@@ -609,7 +616,7 @@ class Game:
 
         self.notebook_type_rects = {}  # Kept empty for compatibility with mouse handling.
         self.notebook_item_rects = {}
-        # Shows only clues belonging to the current level. Older database rows
+        # Shows clues from both levels of the investigation. Older database rows
         # (such as example evidence) must not introduce an "Other Evidence" tab.
         visible_rows = [row for row in self.evidence_rows if row[0] in self.clue_catalog]
         # Newly started notebooks stay genuinely blank until something is found.
@@ -622,13 +629,13 @@ class Game:
 
         # One straightforward list; no item-type categories or "Other Evidence".
         self.draw_text('COLLECTED CLUES', self.book_font, ink, 415, 290)
-        for index, row in enumerate(visible_rows[:8]):
+        for index, row in enumerate(visible_rows):
             item_id, item_name = row[0], row[1]
-            rect = pygame.Rect(413, 351 + index * 65, 505, 54)
+            rect = pygame.Rect(413, 351 + index * 46, 505, 42)
             self.notebook_item_rects[item_id] = rect
             if item_id == self.notebook_selected_item:
                 pygame.draw.rect(self.display, (221, 205, 165), rect, border_radius=6)
-            self.draw_text(item_name, self.book_font, ink, rect.x + 14, rect.y + 8)
+            self.draw_text(item_name, self.book_small_font, ink, rect.x + 14, rect.y + 6)
 
         self.draw_text('A NOTE FROM THE SCENE', self.book_font, ink, 1015, 305)
         row = collected[self.notebook_selected_item]
@@ -693,7 +700,9 @@ class Game:
         self.display.blit(surface, surface.get_rect(center=box.center))
 
     def draw_lever_prompt(self, render_scroll):
-        if getattr(self, 'lever_prompt_dismissed', False) or not self.nearby_corporeal_players():
+        if (self.lever.is_flipped
+        or self.lever_prompt_dismissed
+        or not self.nearby_corporeal_players()):
             return
         text = 'Press E to pull lever'
         surface = self.hint_font.render(text, True, (255, 248, 220))
@@ -721,6 +730,73 @@ class Game:
         self.display.blit(panel, box.topleft)
         self.display.blit(surface, surface.get_rect(center=box.center))
 
+    def start_dialogue(self, npc):
+        if not npc.dialogue:
+            return False
+        self.active_npc = npc
+        self.dialogue_index = 0
+        self.freeze_game()
+        return True
+
+    def advance_dialogue(self):
+        if self.active_npc is None:
+            return
+        self.dialogue_index += 1
+        if self.dialogue_index >= len(self.active_npc.dialogue):
+            self.close_dialogue()
+
+    def close_dialogue(self):
+        self.active_npc = None
+        self.dialogue_index = 0
+        self.freeze_game()
+
+    def draw_dialogue(self):
+        if self.active_npc is None:
+            return
+
+        # Anchor the entire panel to the center of the rendered game surface.
+        viewport = self.display.get_rect()
+        rect = pygame.Rect(0, 0, min(1100, viewport.width - 80), 240)
+        rect.midbottom = (
+            self.display.get_width() // 2,
+            self.display.get_height() - 150
+        )
+        pygame.draw.rect(self.display, (30, 25, 20), rect,
+                         border_radius=12)
+        pygame.draw.rect(self.display, (210, 177, 118), rect,
+                         width=3, border_radius=12)
+
+        self.draw_text(self.active_npc.name, self.menu_font,
+                       (234, 202, 135), rect.centerx, rect.top + 42,
+                       center=True)
+
+        # Wrap longer dialogue and center each line within the panel.
+        dialogue = self.active_npc.dialogue[self.dialogue_index]
+        lines = []
+        line = ''
+        for word in dialogue.split():
+            candidate = (line + ' ' + word).strip()
+            if line and self.book_font.size(candidate)[0] > rect.width - 80:
+                lines.append(line)
+                line = word
+            else:
+                line = candidate
+        if line:
+            lines.append(line)
+
+        line_height = self.book_font.get_linesize() + 6
+        first_y = rect.centery - (len(lines) - 1) * line_height / 2
+        for index, line in enumerate(lines):
+            self.draw_text(line, self.book_font, (255, 243, 214),
+                           rect.centerx, int(first_y + index * line_height),
+                           center=True)
+
+        last_line = self.dialogue_index == len(self.active_npc.dialogue) - 1
+        hint = ('E to finish  |  ESC to close' if last_line
+                else 'E to continue  |  ESC to close')
+        self.draw_text(hint, self.book_small_font, (190, 175, 150),
+                       rect.centerx, rect.bottom - 32, center=True)
+
     def draw_door_prompt(self, render_scroll):
         if not self.key_found or not self.nearby_corporeal_players_for_door():
             return
@@ -740,10 +816,10 @@ class Game:
         self.paused = True  # Both flags ensure NO world updates while reading.
         self.freeze_game()
         # Shows a clue's contents immediately on opening if found.
-        current_level_rows = [row for row in self.evidence_rows
+        investigation_rows = [row for row in self.evidence_rows
                               if row[0] in self.clue_catalog]
-        self.notebook_selected_item = (current_level_rows[0][0]
-                                       if current_level_rows else None)
+        self.notebook_selected_item = (investigation_rows[0][0]
+                                       if investigation_rows else None)
 
     def close_notebook(self):
         self.in_notebook = False
@@ -756,7 +832,11 @@ class Game:
             self.paused = False
             self.pause_status = ""
         elif option == "SAVE GAME":
-            self.save_game()
+            if self.save_game():
+                self.paused = False
+                self.freeze_game()
+                self.collection_notifications.append(
+                    "Game saved successfully!" )
         elif option == "LOAD GAME":
             if self.load_game():
                 self.paused = False
@@ -777,6 +857,15 @@ class Game:
                 action = self.main_menu.handle_event(event)
                 if action and action[0] == 'start':
                     self.start_new_game(action[1])
+                continue
+
+            # Dialogue is modal: only E and Escape are accepted until it closes.
+            if self.active_npc is not None:
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_e:
+                        self.advance_dialogue()
+                    elif event.key == pygame.K_ESCAPE:
+                        self.close_dialogue()
                 continue
 
             if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -842,13 +931,19 @@ class Game:
                 elif event.key == pygame.K_l and self.numplayers == 1:
                     self.player.swap_form()
                 elif event.key == pygame.K_e:
+                    npc = self.nearby_corporeal_players_for_npcs()
+                    if npc is not None and self.start_dialogue(npc):
+                        continue
+
                     if self.level == 1:
                         self.collect_near_players()
-                        for p in self.nearby_corporeal_players():
-                            if self.lever.interact(p):
-                                self.lever_prompt_dismissed = True
-                                print('Lever pulled. Passage opened!')
-                                break
+                        if not self.lever.is_flipped:
+                            for p in self.nearby_corporeal_players():
+                                if self.lever.interact(p):
+                                    self.lever_prompt_dismissed = True
+                                    self.lever_sound.play()
+                                    print('Lever pulled. Passage opened!')
+                                    break
                         if (not self.drawer_opened
                                 and self.nearby_corporeal_players_for_drawer()):
                             self.drawer_opened = True
@@ -885,7 +980,8 @@ class Game:
         scaled_bg = pygame.transform.scale(self.assets['background'], self.display.get_size())
         self.display.blit(scaled_bg, (0, 0))
 
-        playing = not self.paused and not self.in_notebook
+        playing = (not self.paused and not self.in_notebook
+                   and self.active_npc is None)
         if playing:
             if self.numplayers == 1:
                 target_x, target_y = self.player.get_rect().center
@@ -939,7 +1035,9 @@ class Game:
                 self.draw_npc_prompt(render_scroll)
             self.draw_notebook_hud()
             self.draw_collection_notification()
-        if self.in_notebook:
+        if self.active_npc is not None:
+            self.draw_dialogue()
+        elif self.in_notebook:
             self.draw_notebook()
         elif self.paused:
             self.draw_pause_menu()
@@ -950,8 +1048,12 @@ class Game:
         intro = pencil = None
         try:
             intro = pygame.mixer.Sound('data/audio/intro.mp3')
+            intro.set_volume(0.3)
             intro.play(loops=-1)
             pencil = pygame.mixer.Sound('data/audio/pencil.mp3')
+            pencil.set_volume(0.5)
+            self.lever_sound = pygame.mixer.Sound('data/audio/heavy-lever.wav')
+            self.lever_sound.set_volume(0.3)
         except (pygame.error, FileNotFoundError):
             pass
 

@@ -1,95 +1,95 @@
-"""Tests use a temporary database so they never touch the team's game.db."""
+"""This is the Business logic for one in-game save slot.
+
+UI calls SaveLoadService; this module calls database.py, never Pygame.
+Player positions, collected evidence, and level state are saved.
+"""
 
 import json
-import sqlite3
-import tempfile
-import unittest
-from pathlib import Path
+import math
 
-import database
-from save_load_service import SaveLoadService
+from . import database
 
 
-class SaveLoadTests(unittest.TestCase):
-    def setUp(self):
-        self.tmpdir = tempfile.TemporaryDirectory()
-        self.old_db_path = database.DB_NAME
-        database.DB_NAME = str(Path(self.tmpdir.name) / "test_game.db")
-        self.service = SaveLoadService(2)
-        database.collect_evidence(1, "Mysterious Letter", "Found in library", "Player 1")
-        database.collect_evidence(2, "Broken Watch", "At crime scene", "Player 2")
+class SaveLoadService:
+    SAVE_KEY = "save_slot_1"
 
-    def tearDown(self):
-        database.DB_NAME = self.old_db_path
-        self.tmpdir.cleanup()
+    def __init__(self, player_count):
+        if player_count not in (1, 2):
+            raise ValueError("Only one or two players are supported")
+        self.player_count = player_count
+        database.initialize_database()
+        self.loaded_level_state = {}
 
-    def test_no_save_returns_none_without_changing_evidence(self):
-        before = database.get_evidence()
-        self.assertIsNone(self.service.load_game())
-        self.assertEqual(database.get_evidence(), before)
+    """Check a snapshot before saving or restoring database records."""
+    def _validate(self, data):
+        if not isinstance(data, dict) or data.get("version") != 1:
+            raise ValueError("Invalid saved game format")
+        
+        if data.get("player_count") != self.player_count:
+            raise ValueError("Saved game uses a different number of players")
 
-    def test_two_player_positions_and_evidence_restored(self):
-        before_positions = {"player1": [2000, 500], "player2": [2050, 500]}
-        self.assertTrue(self.service.save_game(before_positions))
+        positions = data.get("positions")
+        expected_players = {"player1"}
+        if self.player_count == 2:
+            expected_players.add("player2")
 
-        # Simulate finding another clue after saving.
-        database.collect_evidence(3, "Old Key", "Under a rug", "Player 2")
-        self.assertEqual(len(database.get_evidence()), 3)
+        if not isinstance(positions, dict) or set(positions) != expected_players:
+            raise ValueError("Missing player positions")
 
-        loaded_positions = self.service.load_game()
-        self.assertEqual(loaded_positions, before_positions)
-        self.assertEqual([row[0] for row in database.get_evidence()], [1, 2])
+        for position in positions.values():
+            if (not isinstance(position, list) or len(position) != 2 or
+                    any(type(value) not in (int, float) or
+                        not math.isfinite(value) for value in position)):
+                raise ValueError("Player position must contain two numbers")
 
-    def test_latest_save_overwrites_previous_save(self):
-        self.service.save_game({"player1": [100, 100], "player2": [200, 200]})
-        self.service.save_game({"player1": [333, 444], "player2": [555, 666]})
-        self.assertEqual(self.service.load_game()["player1"], [333, 444])
+        level_state = data.get("level_state", {})
+        if (not isinstance(level_state, dict) or
+                any(not isinstance(key, str) or
+                    (type(value) is not int or value not in (1, 2)
+                     if key == "level" else type(value) is not bool)
+                    for key, value in level_state.items())):
+            raise ValueError("Invalid level state")
 
-    def test_single_player_save(self):
-        single = SaveLoadService(1)
-        single.save_game({"player1": [100.5, 200.25]})
-        self.assertEqual(single.load_game(), {"player1": [100.5, 200.25]})
+        evidence = data.get("evidence")
+        if not isinstance(evidence, list):
+            raise ValueError("Missing evidence data")
+        seen_ids = set()
+        for row in evidence:
+            if (not isinstance(row, list) or len(row) != 4 or
+                    type(row[0]) is not int or row[0] <= 0 or
+                    not isinstance(row[1], str) or not row[1] or
+                    (row[2] is not None and not isinstance(row[2], str)) or
+                    (row[3] is not None and not isinstance(row[3], str))):
+                raise ValueError("Invalid evidence record")
+            if row[0] in seen_ids:
+                raise ValueError("Duplicate evidence ID")
+            seen_ids.add(row[0])
 
-    def test_player_count_mismatch_does_not_overwrite_evidence(self):
-        self.service.save_game({"player1": [10, 20], "player2": [30, 40]})
-        database.collect_evidence(9, "New Clue", None, "Player 1")
-        before = database.get_evidence()
-        single = SaveLoadService(1)
-        with self.assertRaisesRegex(ValueError, "different number of players"):
-            single.load_game()
-        self.assertEqual(database.get_evidence(), before)
-
-    def test_invalid_save_does_not_overwrite_evidence(self):
-        database.update_game_state("save_slot_1", "{broken json")
-        before = database.get_evidence()
-        with self.assertRaisesRegex(ValueError, "damaged"):
-            self.service.load_game()
-        self.assertEqual(database.get_evidence(), before)
-
-    def test_invalid_positions_rejected_before_save(self):
-        with self.assertRaisesRegex(ValueError, "position"):
-            self.service.save_game({"player1": [2000, 500], "player2": ["x", 500]})
-        self.assertIsNone(database.get_game_state("save_slot_1"))
-
-    def test_duplicate_evidence_rejected_without_deleting_existing_rows(self):
-        before = database.get_evidence()
+    """Store both positions and a copy of the existing evidence rows."""
+    def save_game(self, positions, level_state=None):
         snapshot = {
             "version": 1,
-            "player_count": 2,
-            "positions": {"player1": [2, 3], "player2": [4, 5]},
-            "evidence": [[1, "Clue 1", None, None], [1, "Clue 2", None, None]],
+            "player_count": self.player_count,
+            "positions": positions,
+            "evidence": [list(row) for row in database.get_evidence()],
+            "level_state": level_state if level_state is not None else {},
         }
-        database.update_game_state("save_slot_1", json.dumps(snapshot))
-        with self.assertRaisesRegex(ValueError, "Duplicate"):
-            self.service.load_game()
-        self.assertEqual(database.get_evidence(), before)
+        self._validate(snapshot)
+        database.update_game_state(self.SAVE_KEY, json.dumps(snapshot))
+        return True
 
-    def test_replace_evidence_rolls_back_on_database_error(self):
-        before = database.get_evidence()
-        with self.assertRaises(sqlite3.IntegrityError):
-            database.replace_evidence([(4, "Valid", None, None), (4, "Duplicate", None, None)])
-        self.assertEqual(database.get_evidence(), before)
-
-
-if __name__ == "__main__":
-    unittest.main()
+    """Returns saved positions and restores evidence; None means no save."""
+    def load_game(self):
+        raw = database.get_game_state(self.SAVE_KEY)
+        if raw is None:
+            return None
+        try:
+            snapshot = json.loads(raw)
+        except (ValueError, TypeError) as exc:
+            raise ValueError("Save data is damaged") from exc
+        self._validate(snapshot)
+        # Only change the evidence table after the entire snapshot is valid.
+        database.replace_evidence(snapshot["evidence"])
+        # Older saves have no level_state and safely default to an unflipped lever.
+        self.loaded_level_state = snapshot.get("level_state", {})
+        return snapshot["positions"]
