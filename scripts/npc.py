@@ -6,13 +6,13 @@ TILE_SIZE = 64
 
 LEVEL_ONE_NPCS = (
     {"id": 101, "name": "Strict Manager", "role": "innocent", "center_x": 1850,
-     "surface_y": GROUND_ROW * TILE_SIZE,
+     "surface_y": 658,
      "dialogue": ["Line 1"]},
     {"id": 102, "name": "Nervous Bellhop", "role": "innocent", "center_x": 2660,
-     "surface_y": 8 * TILE_SIZE,
+     "surface_y": 530,
      "dialogue": ["Line 1", "Line 2"]},
     {"id": 103, "name": "Sneaky Cat", "role": "innocent", "center_x": 1190,
-     "surface_y": GROUND_ROW * TILE_SIZE,
+     "surface_y": 658,
      "dialogue": ["Line 1"]},
 )
 
