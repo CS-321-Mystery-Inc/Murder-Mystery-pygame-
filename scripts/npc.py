@@ -6,19 +6,19 @@ TILE_SIZE = 64
 
 LEVEL_ONE_NPCS = (
     {"id": 101, "name": "Strict Manager", "role": "innocent", "center_x": 1850,
-     "surface_y": 658,
+     "surface_y": GROUND_ROW * TILE_SIZE,
      "dialogue": ["Woah there!", "Who said you could go around interrogating my guests?", "...",
                   "Me? Not at all.", "I'd never do such a thing; I'm just as lost as you.","...",
                   "Well, this whole thing's terrible for business, that's for sure.",
                   "Good luck, I suppose.", "Trouble's always brewing where you least expect it."]},
     {"id": 102, "name": "Nervous Bellhop", "role": "innocent", "center_x": 2660,
-     "surface_y": 530,
+     "surface_y": 8 * TILE_SIZE,
      "dialogue": ["Huh?", "You wish to speak with... me?", "...",
                   "Oh dear, you've got the wrong person!", "...",
                   "I mean it! I haven't a clue what happened after the storm.",
                   "I'm just the bellhop, after all.", "Gotta keep things in order."]},
     {"id": 103, "name": "Sneaky Cat", "role": "innocent", "center_x": 1190,
-     "surface_y": 658,
+     "surface_y": GROUND_ROW * TILE_SIZE,
      "dialogue": ["Meow!", "Meow meow meow meow.", "...",
                   "Meow?", "Meow meow meow meow", "..."
                   "MEOW.", "Meow meow meow meow", "...", "...",
