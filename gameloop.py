@@ -698,7 +698,9 @@ class Game:
         self.display.blit(surface, surface.get_rect(center=box.center))
 
     def draw_lever_prompt(self, render_scroll):
-        if getattr(self, 'lever_prompt_dismissed', False) or not self.nearby_corporeal_players():
+        if (self.lever.is_flipped
+        or self.lever_prompt_dismissed
+        or not self.nearby_corporeal_players()):
             return
         text = 'Press E to pull lever'
         surface = self.hint_font.render(text, True, (255, 248, 220))
@@ -761,7 +763,11 @@ class Game:
             self.paused = False
             self.pause_status = ""
         elif option == "SAVE GAME":
-            self.save_game()
+            if self.save_game():
+                self.paused = False
+                self.freeze_game()
+                self.collection_notifications.append(
+                    "Game saved successfully!" )
         elif option == "LOAD GAME":
             if self.load_game():
                 self.paused = False
@@ -849,11 +855,13 @@ class Game:
                 elif event.key == pygame.K_e:
                     if self.level == 1:
                         self.collect_near_players()
-                        for p in self.nearby_corporeal_players():
-                            if self.lever.interact(p):
-                                self.lever_prompt_dismissed = True
-                                print('Lever pulled. Passage opened!')
-                                break
+                        if not self.lever.is_flipped:
+                            for p in self.nearby_corporeal_players():
+                                if self.lever.interact(p):
+                                    self.lever_prompt_dismissed = True
+                                    self.lever_sound.play()
+                                    print('Lever pulled. Passage opened!')
+                                    break
                         if (not self.drawer_opened
                                 and self.nearby_corporeal_players_for_drawer()):
                             self.drawer_opened = True
@@ -955,8 +963,12 @@ class Game:
         intro = pencil = None
         try:
             intro = pygame.mixer.Sound('data/audio/intro.mp3')
+            intro.set_volume(0.3)
             intro.play(loops=-1)
             pencil = pygame.mixer.Sound('data/audio/pencil.mp3')
+            pencil.set_volume(0.5)
+            self.lever_sound = pygame.mixer.Sound('data/audio/heavy-lever.wav')
+            self.lever_sound.set_volume(0.3)
         except (pygame.error, FileNotFoundError):
             pass
 
