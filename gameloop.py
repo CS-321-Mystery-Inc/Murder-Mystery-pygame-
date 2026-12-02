@@ -117,7 +117,8 @@ class Game:
         self.drawer_opened = False
         self.drawer_prompt_dismissed = False
 
-        self.clue_catalog = {item['id']: item for item in LEVEL_ONE_ITEMS}
+        self.clue_catalog = {item['id']: item
+                             for item in [*LEVEL_ONE_ITEMS, *LEVEL_TWO_ITEMS]}
         self.clues = pygame.sprite.Group()
         self.collected_clues = []  # Legacy list; the database is the source of truth.
         self.spawn_clues()
@@ -299,6 +300,7 @@ class Game:
 
         self.spawn_clues()
         self.spawn_npcs()
+        self.refresh_collected()
 
         self.player.pos = [2000, 576]
         self.player.velocity = [0, 0]
@@ -425,8 +427,11 @@ class Game:
             else:
                 self.set_level_one()
             self.restore_positions(positions)
+            self.scroll = [self.player.pos[0] - self.screen_width // 2,
+                           self.player.pos[1] - self.screen_height // 2]
 
             self.lever.set_flipped(state.get('lever_flipped', False))
+            self.lever_prompt_dismissed = self.lever.is_flipped
             self.drawer_opened = bool(state.get('drawer_opened', False))
             self.drawer_prompt_dismissed = self.drawer_opened
             self.spawn_clues()
@@ -609,7 +614,7 @@ class Game:
 
         self.notebook_type_rects = {}  # Kept empty for compatibility with mouse handling.
         self.notebook_item_rects = {}
-        # Shows only clues belonging to the current level. Older database rows
+        # Shows clues from both levels of the investigation. Older database rows
         # (such as example evidence) must not introduce an "Other Evidence" tab.
         visible_rows = [row for row in self.evidence_rows if row[0] in self.clue_catalog]
         # Newly started notebooks stay genuinely blank until something is found.
@@ -622,13 +627,13 @@ class Game:
 
         # One straightforward list; no item-type categories or "Other Evidence".
         self.draw_text('COLLECTED CLUES', self.book_font, ink, 415, 290)
-        for index, row in enumerate(visible_rows[:8]):
+        for index, row in enumerate(visible_rows):
             item_id, item_name = row[0], row[1]
-            rect = pygame.Rect(413, 351 + index * 65, 505, 54)
+            rect = pygame.Rect(413, 351 + index * 46, 505, 42)
             self.notebook_item_rects[item_id] = rect
             if item_id == self.notebook_selected_item:
                 pygame.draw.rect(self.display, (221, 205, 165), rect, border_radius=6)
-            self.draw_text(item_name, self.book_font, ink, rect.x + 14, rect.y + 8)
+            self.draw_text(item_name, self.book_small_font, ink, rect.x + 14, rect.y + 6)
 
         self.draw_text('A NOTE FROM THE SCENE', self.book_font, ink, 1015, 305)
         row = collected[self.notebook_selected_item]
@@ -740,10 +745,10 @@ class Game:
         self.paused = True  # Both flags ensure NO world updates while reading.
         self.freeze_game()
         # Shows a clue's contents immediately on opening if found.
-        current_level_rows = [row for row in self.evidence_rows
+        investigation_rows = [row for row in self.evidence_rows
                               if row[0] in self.clue_catalog]
-        self.notebook_selected_item = (current_level_rows[0][0]
-                                       if current_level_rows else None)
+        self.notebook_selected_item = (investigation_rows[0][0]
+                                       if investigation_rows else None)
 
     def close_notebook(self):
         self.in_notebook = False
